@@ -2,339 +2,279 @@
 
 import React, { useEffect, useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+import Link from "next/link";
 import Episodes from "../../components/Episodes";
-import Image from "next/image";
 import parse from "html-react-parser";
 import { useQuery } from "@tanstack/react-query";
 import { FaStar } from "react-icons/fa";
 import { IoMdArrowRoundBack } from "react-icons/io";
-import { Skeleton } from "./../../components/ui/skeleton";
-import { Card, CardContent } from "@/components/ui/card";
+import { HiSparkles } from "react-icons/hi2";
+import { FiServer, FiInfo, FiAlertTriangle } from "react-icons/fi";
 import EpisodeServers from "./../../components/EpisodeServers";
-const fetchAnimeEpisodes = async (id: string) => {
-  const response = await fetch(`/api/anime-episodes?id=${id}`);
-  if (!response.ok) throw new Error("Failed to fetch episodes");
-  const data = await response.json();
 
-  if (Array.isArray(data)) {
-    return data.map((episode: any) => ({
-      id: episode.number ?? null,
-      number: episode.number ?? null,
-      title: episode.title ?? "",
-      img: episode.image ?? "",
-      description: episode.description ?? "",
-      isFiller: episode.isFiller ?? false,
-    }));
-  }
-  return [];
+const fetchEpisodes = async (id: string) => {
+  const res = await fetch(`/api/anime-episodes?id=${id}`);
+  if (!res.ok) throw new Error("Failed");
+  const data = await res.json();
+  return Array.isArray(data)
+    ? data.map((ep: any) => ({
+        id: ep.number ?? null,
+        number: ep.number ?? null,
+        title: ep.title ?? "",
+        img: ep.image ?? "",
+        description: ep.description ?? "",
+        isFiller: ep.isFiller ?? false,
+      }))
+    : [];
 };
 
-const fetchAnimeDetails = async (id: string) => {
-  const response = await fetch(`/api/anime-info?id=${id}`);
-  if (!response.ok) throw new Error("Failed to fetch anime info");
-  const data = await response.json();
-  return data.Media;
+const fetchDetails = async (id: string) => {
+  const res = await fetch(`/api/anime-info?id=${id}`);
+  if (!res.ok) throw new Error("Failed");
+  return (await res.json()).Media;
 };
 
-function getSeasonNumberFromTitle(title: string | null | undefined): number {
-  if (!title) return 1;
-  const match = title.match(/Season\s+(\d+)/i);
-  return match && match[1] ? parseInt(match[1], 10) : 1;
-}
+const servers = [
+  { id: "server1", name: "VidsrcMe" },
+  { id: "server2", name: "VidSrc CC" },
+  { id: "server3", name: "Videasy" },
+  { id: "server4", name: "111Movies" },
+  { id: "server5", name: "GDrive" },
+  { id: "server6", name: "VidSrc CX" },
+  { id: "server7", name: "VidZee" },
+  { id: "server8", name: "NonTonGo" },
+  { id: "server9", name: "VidFast" },
+  { id: "server10", name: "VidLink" },
+  { id: "server11", name: "NetPlayz" },
+  { id: "server12", name: "Mapple" },
+  { id: "built-ar", name: "Built Sub" },
+];
 
-const PlayerPageContent = () => {
-  const searchParams = useSearchParams();
-  const [iframeUrl, setIframeUrl] = useState("");
+const serverLinks: Record<string, (id: string, s: string, e: string, t: string) => string> = {
+  server1: (id, s, e, t) => t === "MOVIE" ? `https://vidsrcme.ru/embed/movie?tmdb=${id}` : `https://vidsrcme.ru/embed/tv?tmdb=${id}&season=${s}&episode=${e}`,
+  server2: (id, s, e, t) => t === "MOVIE" ? `https://vidsrc.cc/v2/embed/movie/${id}` : `https://vidsrc.cc/v2/embed/tv/${id}/${s}/${e}`,
+  server3: (id, s, e, t) => t === "MOVIE" ? `https://player.videasy.net/movie/${id}` : `https://player.videasy.net/tv/${id}/${s}/${e}`,
+  server4: (id, s, e, t) => t === "MOVIE" ? `https://111movies.com/movie/${id}` : `https://111movies.com/tv/${id}/${s}/${e}`,
+  server5: (id, s, e, t) => t === "MOVIE" ? `https://godriveplayer.com/player.php?tmdb=${id}` : `https://godriveplayer.com/player.php?type=series&tmdb=${id}&season=${s}&episode=${e}`,
+  server6: (id, s, e, t) => t === "MOVIE" ? `https://vidsrc.cx/embed/movie/${id}` : `https://vidsrc.cx/embed/tv/${id}/${s}/${e}`,
+  server7: (id, s, e, t) => t === "MOVIE" ? `https://player.vidzee.wtf/embed/movie/${id}` : `https://player.vidzee.wtf/embed/tv/${id}/${s}/${e}`,
+  server8: (id, s, e, t) => t === "MOVIE" ? `https://www.nontongo.win/embed/movie/${id}` : `https://www.nontongo.win/embed/tv/${id}/${s}/${e}`,
+  server9: (id, s, e, t) => t === "MOVIE" ? `https://vidfast.pro/movie/${id}?autoPlay=true` : `https://vidfast.pro/tv/${id}/${s}/${e}?autoPlay=true`,
+  server10: (id, s, e, t) => t === "MOVIE" ? `https://vidlink.pro/movie/${id}` : `https://vidlink.pro/tv/${id}/${s}/${e}`,
+  server11: (id, s, e, t) => t === "MOVIE" ? `https://netplayz.live/watch?type=movie&id=${id}&play=true` : `https://netplayz.live/watch?type=tv&id=${id}&s=${s}&e=${e}&play=true`,
+  server12: (id, s, e, t) => t === "MOVIE" ? `https://mapple.uk/watch/movie/${id}` : `https://mapple.uk/watch/tv/${id}-${s}-${e}`,
+};
 
-  // 🔥 ADDED — server state
-  const [currentServer, setCurrentServer] = useState("server1");
-
+const PlayerContent = () => {
+  const params = useSearchParams();
   const router = useRouter();
+  const [server, setServer] = useState("server1");
+  const [iframe, setIframe] = useState("");
+  const [fetchedTmdbId, setFetchedTmdbId] = useState<string | null>(null);
+  const [fetchedSeason, setFetchedSeason] = useState<string | null>(null);
 
-  const tmdbId = searchParams.get("tmdbId");
-  const type = searchParams.get("type");
-  const season = searchParams.get("season");
-  const episode = searchParams.get("episode");
-  const anilistId = searchParams.get("anilistId");
+  const urlTmdbId = params.get("tmdbId");
+  const type = params.get("type");
+  const urlSeason = params.get("season");
+  const episode = params.get("episode");
+  const anilistId = params.get("anilistId");
 
-  // 🔥 ADDED — server list
-  const serverLinks = {
-    server1: (id: string, s: string, e: string, type: string = "TV") =>
-      type === "MOVIE"
-        ? `https://vidsrcme.ru/embed/movie?tmdb=${id}`
-        : `https://vidsrcme.ru/embed/tv?tmdb=${id}&season=${s}&episode=${e}`,
-
-    server2: (id: string, s: string, e: string, type: string = "TV") =>
-      type === "MOVIE"
-        ? `https://vidsrc.cc/v2/embed/movie/${id}`
-        : `https://vidsrc.cc/v2/embed/tv/${id}/${s}/${e}`,
-
-    server3: (id: string, s: string, e: string, type: string = "TV") =>
-      type === "MOVIE"
-        ? `https://player.videasy.net/movie/${id}`
-        : `https://player.videasy.net/tv/${id}/${s}/${e}`,
-
-    server4: (id: string, s: string, e: string, type: string = "TV") =>
-      type === "MOVIE"
-        ? `https://111movies.com/movie/${id}`
-        : `https://111movies.com/tv/${id}/${s}/${e}`,
-
-    server5: (id: string, s: string, e: string, type: string = "TV") =>
-      type === "MOVIE"
-        ? `https://godriveplayer.com/player.php?tmdb=${id}`
-        : `https://godriveplayer.com/player.php?type=series&tmdb=${id}&season=${s}&episode=${e}`,
-
-    server6: (id: string, s: string, e: string, type: string = "TV") =>
-      type === "MOVIE"
-        ? `https://vidsrc.cx/embed/movie/${id}`
-        : `https://vidsrc.cx/embed/tv/${id}/${s}/${e}`,
-
-    server7: (id: string, s: string, e: string, type: string = "TV") =>
-      type === "MOVIE"
-        ? `https://player.vidzee.wtf/embed/movie/${id}`
-        : `https://player.vidzee.wtf/embed/tv/${id}/${s}/${e}`,
-
-    server8: (id: string, s: string, e: string, type: string = "TV") =>
-      type === "MOVIE"
-        ? `https://www.nontongo.win/embed/movie/${id}`
-        : `https://www.nontongo.win/embed/tv/${id}/${s}/${e}`,
-
-    server9: (id: string, s: string, e: string, type: string = "TV") =>
-      type === "MOVIE"
-        ? `https://vidfast.pro/movie/${id}?autoPlay=true`
-        : `https://vidfast.pro/tv/${id}/${s}/${e}?autoPlay=true`,
-
-    server10: (id: string, s: string, e: string, type: string = "TV") =>
-      type === "MOVIE"
-        ? `https://vidlink.pro/movie/${id}`
-        : `https://vidlink.pro/tv/${id}/${s}/${e}`,
-
-    server11: (id: string, s: string, e: string, type: string = "TV") =>
-      type === "MOVIE"
-        ? `https://netplayz.live/watch?type=movie&id=${id}&play=true`
-        : `https://netplayz.live/watch?type=tv&id=${id}&s=${s}&e=${e}&play=true`,
-
-    server12: (id: string, s: string, e: string, type: string = "TV") =>
-      type === "MOVIE"
-        ? `https://mapple.uk/watch/movie/${id}`
-        : `https://mapple.uk/watch/tv/${id}-${s}-${e}`,
-  };
+  // Use fetched values if URL values are missing/empty
+  const tmdbId = urlTmdbId || fetchedTmdbId;
+  const season = urlSeason || fetchedSeason || "1";
 
   const { data: episodes } = useQuery({
-    queryKey: ["animeEpisodes", anilistId],
-    queryFn: () => fetchAnimeEpisodes(anilistId!),
+    queryKey: ["ep", anilistId],
+    queryFn: () => fetchEpisodes(anilistId!),
     enabled: !!anilistId,
   });
 
-  const { data: animeDetails } = useQuery({
-    queryKey: ["animeDetails", anilistId],
-    queryFn: () => fetchAnimeDetails(anilistId!),
+  const { data: anime } = useQuery({
+    queryKey: ["details", anilistId],
+    queryFn: () => fetchDetails(anilistId!),
     enabled: !!anilistId,
   });
 
-  // ⬇️ ONLY THIS USEEFFECT WAS MODIFIED
+  // Fetch tmdbId if not provided in URL
   useEffect(() => {
-    if (currentServer === "built-ar") {
-      setIframeUrl("");
+    const fetchTmdbId = async () => {
+      if (!urlTmdbId && anilistId) {
+        try {
+          const res = await fetch(`/api/anime-id?id=${anilistId}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data.tmdb_id) {
+              setFetchedTmdbId(String(data.tmdb_id));
+              setFetchedSeason(String(data.current_season || 1));
+            }
+          }
+        } catch (e) {
+          console.error("Failed to fetch tmdbId:", e);
+        }
+      }
+    };
+    fetchTmdbId();
+  }, [urlTmdbId, anilistId]);
+
+  useEffect(() => {
+    if (server === "built-ar") {
+      setIframe("");
       return;
     }
-
-    if (tmdbId) {
-      if (type === "MOVIE") {
-        setIframeUrl(
-          (serverLinks as any)[currentServer](tmdbId, "", "", type)
-        );
-      } else if (type === "TV" && season && episode) {
-        // 🔥 ADDED — dynamic server switching
-        setIframeUrl(
-          (serverLinks as any)[currentServer](tmdbId, season, episode, type)
-        );
-      }
+    if (tmdbId && serverLinks[server]) {
+      setIframe(serverLinks[server](tmdbId, season, episode || "1", type || "TV"));
     }
-  }, [tmdbId, type, season, episode, currentServer]); // 🔥 ADDED currentServer
+  }, [tmdbId, type, season, episode, server]);
+
+  const getSeason = (title: string | null) => {
+    if (!title) return 1;
+    const m = title.match(/Season\s+(\d+)/i);
+    return m ? parseInt(m[1], 10) : 1;
+  };
 
   return (
-    <div className="container mx-auto px-2 py-4 flex flex-col gap-4">
-      <div className="BannerbackgroundShadow fixed  z-30 top-0 h-[40px]  w-full" />
+    <div className="min-h-screen bg-[#08080c]">
+      {/* Navigation */}
+      <nav className="fixed top-0 left-0 right-0 z-50 nav-solid">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
+          <button
+            onClick={() => router.back()}
+            className="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 flex items-center justify-center transition-colors"
+          >
+            <IoMdArrowRoundBack size={20} className="text-white" />
+          </button>
 
-      {/* ⭐ FIXED GLASS NAVBAR */}
-      <div className="w-full flex items-center justify-between px-2 py-2 fixed  top-0 left-0 z-30">
-        {/* Back Button */}
-        <button
-          onClick={() => router.back()}
-          className="transition-all duration-300 hover:scale-90"
-        >
-          <IoMdArrowRoundBack size={30} className="text-white" />
-        </button>
+          <Link href="/" className="flex items-center gap-2">
+            <div className="w-8 h-8 bg-gradient-to-br from-violet-600 to-pink-500 rounded-lg flex items-center justify-center">
+              <HiSparkles className="text-white" size={14} />
+            </div>
+          </Link>
 
-        {/* 🔥 ADDED — server dropdown */}
-        <select
-          value={currentServer}
-          onChange={(e) => setCurrentServer(e.target.value)}
-          className="bg-[#111] text-white px-2 py-1 rounded-md border border-gray-500 text-sm"
-        >
-          <option value="server1">VidsrcMe</option>
-          <option value="server2">VidSrc CC</option>
-          <option value="server3">Videasy</option>
-          <option value="server4">111Movies</option>
-          <option value="server5">GDrive</option>
-          <option value="server6">VidSrc CX</option>
-          <option value="server7">VidZee</option>
-          <option value="server8">NonTonGo</option>
-          <option value="server9">VidFast</option>
-          <option value="server10">VidLink</option>
-          <option value="server11">NetPlayz</option>
-          <option value="server12">Mapple</option>
-          <option value="built-ar">Built Sub (AR)</option>
-        </select>
-
-        {/* Profile */}
-        <img
-          className="w-9 h-9 rounded-full border-gray-600 border-2 transition-all duration-300 ease-out hover:scale-90"
-          src="https://raw.githubusercontent.com/bestwall2/AniBox/refs/heads/main/app/images/profile.jpg"
-          alt="User"
-        />
-      </div>
-
-      {/* PUSH PAGE CONTENT BELOW FIXED NAVBAR */}
-      <div className="mt-5" />
-
-      {/* Player */}
-      <div className="w-full h-[220px] rounded-xl overflow-hidden">
-        {currentServer === "built-ar" ? (
-          <EpisodeServers
-            animeName={animeDetails?.title?.romaji}
-            episodeNumber={episode}
-            />
-
-
-        ) : iframeUrl ? (
-          <iframe
-            src={iframeUrl}
-            title={type === "MOVIE" ? "Movie Player" : `Episode ${episode}`}
-            className="w-full h-full"
-            frameBorder="0"
-            referrerPolicy="origin"
-            allowFullScreen
-          />
-        ) : (
-          <div className="w-full h-full bg-black flex items-center justify-center">
-            <p className="text-white">Loading player...</p>
+          {/* Server Selector */}
+          <div className="relative">
+            <FiServer className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" size={14} />
+            <select
+              value={server}
+              onChange={(e) => setServer(e.target.value)}
+              className="appearance-none bg-[#0e0e14] border border-white/5 text-white text-sm pl-9 pr-8 py-2 rounded-xl focus:outline-none focus:border-violet-500/50 cursor-pointer"
+            >
+              {servers.map((s) => (
+                <option key={s.id} value={s.id} className="bg-[#14141c]">
+                  {s.name}
+                </option>
+              ))}
+            </select>
           </div>
-        )}
-      </div>
+        </div>
+      </nav>
 
-      {/* (Everything below stays EXACTLY the same — NOT MODIFIED) */}
+      {/* Main */}
+      <div className="pt-20 pb-12 max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
+        {/* Player */}
+        <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black ring-1 ring-white/10 shadow-2xl">
+          {server === "built-ar" ? (
+            <EpisodeServers animeName={anime?.title?.romaji} episodeNumber={episode} />
+          ) : iframe ? (
+            <iframe
+              src={iframe}
+              title="Player"
+              className="w-full h-full"
+              frameBorder="0"
+              referrerPolicy="origin"
+              allowFullScreen
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center">
+              <div className="w-8 h-8 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" />
+            </div>
+          )}
+        </div>
 
-      <div className="flex items-center space-x-2">
-        <span className="w-1.5 rounded-full h-6 bg-[linear-gradient(135deg,_#3888E7,_#04DFFF,_#FE1491)]"></span>
-        <p className="text-md font-semibold">ANIME DETAILS</p>
-      </div>
-
-      <Card className="bg-[#0b0b0c] bg-opacity-80 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/5">
-        <CardContent className="p-4">
-          {animeDetails && (
-            <div className="mt-0 bg-[#0f0f10] rounded-xl p-4 border border-white/5">
-              <div className="flex items-center gap-2 mb-2">
-                <div className="live-dot"></div>
-                <p className="text-lg font-semibold text-white">
-                  You are Watching
+        {/* Now Playing Card */}
+        <div className="glass-card rounded-2xl overflow-hidden">
+          <div className="p-4 bg-gradient-to-r from-violet-500/10 to-pink-500/10 border-b border-white/5">
+            <div className="flex items-center gap-3">
+              <div className="live-indicator" />
+              <div>
+                <p className="font-semibold text-white">Now Watching</p>
+                <p className="text-sm text-violet-300">
+                  {type === "MOVIE" ? "Movie" : `Episode ${episode || 1}`}
                 </p>
               </div>
-
-              <h2 className="text-green-300 text-m leading-relaxed">
-                Episode {episode || "1"}
-              </h2>
-
-              <p className="text-xs text-gray-300 mt-1 leading-relaxed">
-                If current server doesn’t work, switch to another one.
-              </p>
-              <p className="text-xs text-red-300 font-semibold leading-relaxed">
-                Note: Servers are third-party. I have no control over the ads
-                they display.
-              </p>
             </div>
-          )}
-
-          {animeDetails && (
-            <div className="flex flex-row gap-4">
-              <div className="rounded-xl mt-5 shadow-xl bg-black backdrop-blur-sm">
-                {animeDetails?.coverImage?.extraLarge ? (
-                  <img
-                    src={animeDetails.coverImage.extraLarge}
-                    alt="Cover"
-                    className="min-h-[21vh] min-w-[14vh] max-h-[21vh] max-w-[14vh] rounded-xl object-cover"
-                  />
-                ) : (
-                  <Skeleton className="h-[160px] w-[110px] rounded-xl" />
-                )}
-              </div>
-
-              <div className="flex flex-col justify-center text-white w-full">
-                <h1 className="text-2xl font-bold leading-tight line-clamp-2 break-words">
-                  {animeDetails?.title?.romaji || "Unknown Title"}
-                </h1>
-
-                <div className="flex items-center mt-2 gap-2">
-                  <FaStar size={18} className="text-yellow-400" />
-                  <p className="text-md">{animeDetails.averageScore / 10}</p>
-
-                  <p
-                    className={`font-semibold ${
-                      animeDetails.status === "RELEASING"
-                        ? "text-green-400"
-                        : "text-red-500"
-                    }`}
-                  >
-                    {animeDetails.status}
-                  </p>
-                </div>
-
-                <div className="text-sm text-gray-300 mt-2">
-                  <p>{animeDetails.genres?.join(", ")}</p>
-                  <p className="mt-1">
-                    <span className="font-semibold text-white">Episodes:</span>{" "}
-                    {animeDetails.episodes || "?"}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          <div className="mt-6 bg-[#0f0f10] rounded-xl p-4 border border-white/5">
-            <h2 className="text-lg font-semibold text-white mb-2">
-              Description
-            </h2>
-
-            <p className="text-gray-300 text-sm leading-relaxed line-clamp-[8]">
-              {animeDetails?.description ? (
-                parse(animeDetails.description)
-              ) : (
-                <Skeleton className="h-20 w-full rounded" />
-              )}
-            </p>
           </div>
-        </CardContent>
-      </Card>
 
-      {anilistId && episodes && animeDetails && (
-        <Episodes
-          episodes={episodes.map((ep: any) => ({
-            ...ep,
-            season: getSeasonNumberFromTitle(animeDetails?.title?.english),
-          }))}
-          imgbackup={animeDetails?.coverImage?.extraLarge}
-          anilistId={parseInt(anilistId, 10)}
-          type={type || "TV"}
-        />
-      )}
+          <div className="p-4 space-y-3 text-sm">
+            <div className="flex items-start gap-2 text-zinc-500">
+              <FiInfo size={14} className="mt-0.5 flex-shrink-0" />
+              <p>If the current server doesn't work, try switching to another one.</p>
+            </div>
+            <div className="flex items-start gap-2 text-amber-500/80">
+              <FiAlertTriangle size={14} className="mt-0.5 flex-shrink-0" />
+              <p>Servers are third-party. We have no control over their ads.</p>
+            </div>
+          </div>
+
+          {anime && (
+            <div className="p-4 border-t border-white/5">
+              <div className="flex gap-4">
+                <div className="relative w-24 h-36 rounded-xl overflow-hidden flex-shrink-0 ring-1 ring-white/10">
+                  {anime?.coverImage?.extraLarge && (
+                    <img src={anime.coverImage.extraLarge} alt="" className="w-full h-full object-cover" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0 space-y-2">
+                  <h2 className="text-lg font-semibold text-white line-clamp-2">
+                    {anime?.title?.english || anime?.title?.romaji}
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {anime?.averageScore && (
+                      <span className="badge badge-rating">
+                        <FaStar size={10} />
+                        {(anime.averageScore / 10).toFixed(1)}
+                      </span>
+                    )}
+                    <span className={`badge ${anime?.status === "RELEASING" ? "badge-status-airing" : "badge-status-finished"}`}>
+                      {anime?.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-500 line-clamp-1">
+                    {anime?.genres?.join(" • ")}
+                  </p>
+                </div>
+              </div>
+              {anime?.description && (
+                <p className="mt-4 text-sm text-zinc-500 line-clamp-3 leading-relaxed">
+                  {parse(anime.description.replace(/<[^>]*>/g, ""))}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Episodes */}
+        {anilistId && episodes && anime && (
+          <Episodes
+            episodes={episodes.map((ep: any) => ({ ...ep, season: getSeason(anime?.title?.english) }))}
+            imgbackup={anime?.coverImage?.extraLarge}
+            anilistId={parseInt(anilistId, 10)}
+            type={type || "TV"}
+          />
+        )}
+      </div>
     </div>
   );
 };
 
 const PlayerPage = () => (
-  <Suspense fallback={<div className="text-white">Loading...</div>}>
-    <PlayerPageContent />
+  <Suspense
+    fallback={
+      <div className="min-h-screen bg-[#08080c] flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    }
+  >
+    <PlayerContent />
   </Suspense>
 );
 

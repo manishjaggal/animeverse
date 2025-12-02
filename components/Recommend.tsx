@@ -1,23 +1,22 @@
 "use client";
 
 import React from "react";
-import PropTypes from "prop-types";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, FreeMode } from "swiper/modules";
+import Link from "next/link";
 import "swiper/css";
 import "swiper/css/navigation";
 import "swiper/css/free-mode";
 import DiscoverCard from "./CardsComp/DiscoverCard";
-import { Skeleton } from "./ui/skeleton";
-import Link from "next/link";
+import { FiChevronRight } from "react-icons/fi";
 
 interface RelationNode {
   relationType: string;
   node: {
     id: number;
-    title: { romaji: string | null; english: string | null; userPreferred?: string };
+    title: { romaji: string | null; english: string | null };
     format: string;
-    coverImage: { large?: string; extraLarge: string; color?: string };
+    coverImage: { large?: string; extraLarge: string };
     episodes: number;
     averageScore: number;
     startDate?: { year: number };
@@ -28,60 +27,69 @@ interface RelationNode {
 interface RecommendListProps {
   geners: string;
   data: RelationNode[];
-  param: string;
 }
 
-const RecommendList = ({ geners, data, param }: RecommendListProps) => {
-  const isEmpty = !data || data.length === 0;
+const RecommendList = ({ geners, data }: RecommendListProps) => {
+  if (!data?.length) return null;
 
   return (
-    <div className="ItemGeners mt-0 mb-2">
-      <div className="Geners flex text-gray-200 items-center mb-2 space-x-2">
-        <span className="w-1.5 rounded-full h-6 bg-[linear-gradient(135deg,_#3888E7,_#04DFFF,_#FE1491)]"></span>
-        <p className={param}>{geners}</p>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="section-header mb-0">
+          <div className="section-indicator" />
+          <h2 className="section-title">{geners}</h2>
+        </div>
+        <button className="flex items-center gap-1.5 text-sm text-zinc-500 hover:text-white transition-colors group">
+          View all
+          <FiChevronRight size={16} className="group-hover:translate-x-0.5 transition-transform" />
+        </button>
       </div>
 
       <Swiper
         modules={[Navigation, FreeMode]}
-        slidesPerView={3}
-        spaceBetween={5}
+        slidesPerView={2}
+        spaceBetween={12}
         navigation={true}
-        freeMode={true}
-        className="swiper-animation"
+        freeMode={{ enabled: true, momentumRatio: 0.3 }}
+        breakpoints={{
+          480: { slidesPerView: 3, spaceBetween: 14 },
+          640: { slidesPerView: 4, spaceBetween: 16 },
+          768: { slidesPerView: 5, spaceBetween: 16 },
+          1024: { slidesPerView: 6, spaceBetween: 18 },
+        }}
       >
-        {isEmpty
-          ? Array.from({ length: 10 }).map((_, index) => (
-              <SwiperSlide key={`skeleton-${index}`}>
-                <Skeleton className="SkeletonCard h-[22vh] w-[110px] rounded-lg" />
-              </SwiperSlide>
-            ))
-          : data.map((edge) => {
-              const anime = edge.node;
-              const animeUrl = `/anime/info/${anime.id}`;
+        {data.map((edge, i) => {
+          const anime = edge.node;
+          if (!anime?.id) return null;
 
-              return (
-                <SwiperSlide key={`${anime.id}-${anime.title.romaji}`} className="cursor-pointer">
-                  <Link href={animeUrl} passHref>
-                    <DiscoverCard
-                      cardbadge={anime.averageScore ? `${anime.averageScore / 10}` : "N/A"}
-                      title={anime.title.english || anime.title.romaji || "Unknown Title"}
-                      info={`${anime.format} • ${anime.startDate?.year || "Unknown Year"} • ${anime.episodes || "N/A"} Episodes`}
-                      img={anime.coverImage.large}
-                      status={anime.status}
-                    />
-                  </Link>
-                </SwiperSlide>
-              );
-            })}
+          return (
+            <SwiperSlide key={`${anime.id}-${i}`}>
+              <Link href={`/anime/info/${anime.id}`}>
+                <div className="relative">
+                  {edge.relationType && edge.relationType !== "RECOMMENDATION" && (
+                    <div className="absolute -top-1.5 left-2 z-10">
+                      <span className="text-[9px] font-semibold px-2 py-0.5 rounded bg-violet-500/80 text-white uppercase tracking-wide">
+                        {edge.relationType.replace(/_/g, " ")}
+                      </span>
+                    </div>
+                  )}
+                  <DiscoverCard
+                    title={anime.title.english || anime.title.romaji || "Unknown"}
+                    img={anime.coverImage.large || anime.coverImage.extraLarge}
+                    rating={anime.averageScore ? (anime.averageScore / 10).toFixed(1) : null}
+                    status={anime.status}
+                    format={anime.format}
+                    year={anime.startDate?.year}
+                    episodes={anime.episodes}
+                  />
+                </div>
+              </Link>
+            </SwiperSlide>
+          );
+        })}
       </Swiper>
     </div>
   );
-};
-
-RecommendList.propTypes = {
-  geners: PropTypes.string.isRequired,
-  data: PropTypes.array.isRequired,
-  param: PropTypes.string.isRequired,
 };
 
 export default RecommendList;

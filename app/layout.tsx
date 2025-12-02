@@ -3,7 +3,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import ProgressBar from '@/components/NProgress';
 import { Suspense } from 'react';
-import QueryProvider from "@/components/QueryProvider"; // Import the new QueryProvider
+import QueryProvider from "@/components/QueryProvider";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -17,27 +17,27 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "AniBox",
-  description: "AniBox: Your ultimate destination for discovering and watching a vast collection of anime series and movies for free. Stream the latest episodes and timeless classics.",
+  title: "Animeverse",
+  description: "Animeverse: Your ultimate destination for discovering and watching a vast collection of anime series and movies for free. Stream the latest episodes and timeless classics with a beautiful, modern experience.",
   openGraph: {
-    title: "AniBox",
-    description: "AniBox: Your ultimate destination for discovering and watching a vast collection of anime series and movies for free. Stream the latest episodes and timeless classics.",
-    url: "https://ani-box-nine.vercel.app",
-    siteName: "AniBox",
+    title: "Animeverse",
+    description: "Animeverse: Your ultimate destination for discovering and watching a vast collection of anime series and movies for free. Stream the latest episodes and timeless classics.",
+    url: "https://animeverse.app",
+    siteName: "Animeverse",
     images: [
       {
         url: "/images/anibox_og_default.png",
         width: 1200,
         height: 630,
-        alt: "AniBox Logo"
+        alt: "Animeverse Logo"
       }
     ],
     type: "website"
   },
   twitter: {
     card: "summary_large_image",
-    title: "AniBox",
-    description: "AniBox: Your ultimate destination for discovering and watching a vast collection of anime series and movies for free. Stream the latest episodes and timeless classics.",
+    title: "Animeverse",
+    description: "Animeverse: Your ultimate destination for discovering and watching a vast collection of anime series and movies for free. Stream the latest episodes and timeless classics.",
     images: ["/images/anibox_og_default.png"]
   },
   icons: {
@@ -53,14 +53,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className="dark">
       <head>
-        <meta name="google-site-verification" content="YSX0QBTUpg092ujQcCx9pcyX5TXf-tAwNvTWRMNN-pQ" />
-        {/* other meta tags */}
-        <meta name="theme-color" content="#000000" />
+        <meta name="theme-color" content="#0a0a0f" />
+        <meta name="color-scheme" content="dark" />
       </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} antialiased min-h-screen`}
       >
         <QueryProvider>
           <Suspense fallback={null}>

@@ -16,27 +16,23 @@ export async function generateMetadata({
 }: {
   params: Promise<AnimeInfoParams>;
 }): Promise<Metadata> {
-  // ✅ params هو Promise → لازم await
   const { id } = await params;
-
-  // ✅ base URL ضروري
-  const base = process.env.NEXT_PUBLIC_SITE_URL || "https://ani-box-nine.vercel.app";
+  const base = process.env.NEXT_PUBLIC_SITE_URL || "https://animeverse.app";
 
   try {
-    // fetch يحتاج absolute URL
     const response = await fetch(`${base}/api/anime-info?id=${id}`);
     const data = await response.json();
     const media = data?.Media;
 
     if (!media) {
       return {
-        title: "Anime Not Found - AniBox",
+        title: "Anime Not Found - Animeverse",
         description: "The requested anime could not be found.",
       };
     }
 
     const title = media.title.english || media.title.romaji || "Untitled Anime";
-    const pageTitle = `${title} | AniBox`;
+    const pageTitle = `${title} | Animeverse`;
 
     const rawDescription = stripHtmlTags(media.description || "");
     const description =
@@ -47,7 +43,7 @@ export async function generateMetadata({
     const imageUrl = media.coverImage?.extraLarge || "";
 
     return {
-      metadataBase: new URL(base), // ❗ مهم جدا
+      metadataBase: new URL(base),
       title: pageTitle,
       description,
       openGraph: {
@@ -66,7 +62,7 @@ export async function generateMetadata({
   } catch (err) {
     console.error("Error fetching metadata:", err);
     return {
-      title: "Error - AniBox",
+      title: "Error - Animeverse",
       description: "Failed to load anime data.",
     };
   }
@@ -77,11 +73,10 @@ export default async function AnimeInfo({
 }: {
   params: Promise<AnimeInfoParams>;
 }) {
-  // params هو Promise → لازم await
   const { id } = await params;
 
   return (
-    <div>
+    <div className="min-h-screen bg-[#0a0a0f]">
       <Info id={id} />
     </div>
   );

@@ -2,8 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import EpisodeCard from "./CardsComp/EpisodesCard";
-import { FaSearch } from "react-icons/fa";
-import SearchInput from "./ui/SearchInput";
+import { FiSearch, FiX } from "react-icons/fi";
 import { AnimatePresence, motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 
@@ -13,121 +12,125 @@ interface Episode {
   title: string;
   description: string;
   img: string;
-  imgb: string;
 }
 
 interface EpisodesProps {
   episodes: Episode[];
   imgbackup: string;
-  anilistId: number;
+  anilistId: number | string;
   type: string;
 }
+
 const Episodes: React.FC<EpisodesProps> = ({ episodes, imgbackup, anilistId, type }) => {
   const router = useRouter();
   const [showSearch, setShowSearch] = useState(false);
-  const [searchValue, setSearchValue] = useState("");
+  const [search, setSearch] = useState("");
   const [tmdbId, setTmdbId] = useState<number | null>(null);
-  const [season, setSeason] = useState<number | null>(null);
+  const [season, setSeason] = useState<number>(1);
+
   useEffect(() => {
-    const fetchTmdbId = async () => {
+    const fetchTmdb = async () => {
       try {
-        const res = await fetch(
-          `/api/anime-id?id=${anilistId}`
-        );
-        if (!res.ok) throw new Error("Failed to fetch TMDB ID");
+        const res = await fetch(`/api/anime-id?id=${anilistId}`);
         const data = await res.json();
         setTmdbId(data.tmdb_id);
-        setSeason(data.current_season); 
-      } catch (error) {
-        console.error(error);
+        setSeason(data.current_season || 1);
+      } catch (e) {
+        console.error(e);
       }
     };
-    fetchTmdbId();
+    fetchTmdb();
   }, [anilistId]);
 
-  const handleSearchChange = (value: string) => setSearchValue(value || "");
-
-  const filteredEpisodes = (episodes || []).filter((ep) =>
-    ep.number?.toString().includes(searchValue || "")
+  const filtered = (episodes || []).filter((ep) =>
+    ep.number?.toString().includes(search)
   );
 
-  const handleEpisodeClick = (episode: Episode) => {
+  const handleClick = (ep: Episode) => {
     if (tmdbId) {
       router.push(
-        `/player?tmdbId=${tmdbId}&type=${type}&season=${season || 1}&episode=${
-          episode.number
-        }&anilistId=${anilistId}`
+        `/player?tmdbId=${tmdbId}&type=${type}&season=${season}&episode=${ep.number}&anilistId=${anilistId}`
       );
     }
   };
 
-  return (
-    <div className="EpisodesList mt-2">
-      {/* Header */}
-      <div className="flex text-gray-200 items-center pr-4 mb-4 justify-between">
-        <div className="flex items-center space-x-2">
-          <span className="w-1.5 rounded-full h-6 bg-[linear-gradient(135deg,_#3888E7,_#04DFFF,_#FE1491)]"></span>
-          <p className="text-md font-semibold">
-            {type === "MOVIE" ? "Movie" : "Episodes"}
-          </p>
-        </div>
+  if (!episodes?.length) return null;
 
-        {type === "TV" && (
-          <button onClick={() => setShowSearch((prev) => !prev)}>
-            <FaSearch size={18} className="hover:text-white transition" />
+  return (
+    <div className="space-y-4">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="section-header mb-0">
+          <div className="section-indicator" />
+          <h2 className="section-title">
+            {type === "MOVIE" ? "Movie" : "Episodes"}
+            <span className="text-zinc-600 font-normal ml-2">({episodes.length})</span>
+          </h2>
+        </div>
+        {type !== "MOVIE" && (
+          <button
+            onClick={() => setShowSearch(!showSearch)}
+            className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all ${
+              showSearch ? "bg-violet-500/20 text-violet-400" : "bg-white/5 text-zinc-500 hover:bg-white/10"
+            }`}
+          >
+            {showSearch ? <FiX size={18} /> : <FiSearch size={18} />}
           </button>
         )}
       </div>
 
-      {/* Search Input (TV Only) */}
-      {type === "TV" && (
-        <AnimatePresence initial={false}>
-          {showSearch && (
-            <motion.div
-              key="search"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.3 }}
-              className="EpisodeSearch mb-4 px-1 overflow-hidden"
-            >
-              <SearchInput value={searchValue} onChange={handleSearchChange} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      )}
+      {/* Search */}
+      <AnimatePresence>
+        {showSearch && type !== "MOVIE" && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden"
+          >
+            <div className="relative">
+              <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600" size={16} />
+              <input
+                type="text"
+                inputMode="numeric"
+                placeholder="Search episode..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value.replace(/\D/g, ""))}
+                className="w-full bg-[#0e0e14] border border-white/5 rounded-xl py-3 pl-11 pr-4 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-violet-500/50 transition-colors"
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {/* EPISODE LIST (TV or MOVIE merged) */}
-      <div className="flex flex-col gap-2 max-h-[350px] overflow-y-scroll pr-2">
+      {/* List */}
+      <div className="relative max-h-[420px] overflow-y-auto space-y-2 pr-2 scrollbar-thin">
         {(type === "MOVIE"
-          ? [
-              {
-                id: "movie-1",
-                number: 1,
-                title: episodes?.[0]?.title || "Movie",
-                description: episodes?.[0]?.description || "",
-                img: episodes?.[0]?.img || "",
-                imgb: episodes?.[0]?.imgb || "",
-                season: 1,
-              },
-            ]
-          : filteredEpisodes
-        ).map((episode) => (
-          <div
-            key={episode.id}
-            onClick={() => handleEpisodeClick(episode)}
+          ? [{ id: "movie", number: 1, title: "Watch Movie", description: "", img: "" }]
+          : filtered
+        ).map((ep, i) => (
+          <motion.div
+            key={ep.id}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: i * 0.02 }}
+            onClick={() => handleClick(ep)}
             className="cursor-pointer"
           >
             <EpisodeCard
-              title={episode.title}
-              description={episode.description}
-              image={episode.img}
-              number={episode.number}
+              title={ep.title}
+              description={ep.description}
+              image={ep.img}
+              number={ep.number}
               imgbup={imgbackup}
             />
-          </div>
+          </motion.div>
         ))}
       </div>
+
+      {search && !filtered.length && (
+        <p className="text-center text-zinc-600 py-8">No episodes found</p>
+      )}
     </div>
   );
 };

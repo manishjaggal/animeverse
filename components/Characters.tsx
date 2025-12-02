@@ -1,39 +1,60 @@
 "use client";
 
+import React from "react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, FreeMode } from "swiper/modules";
 import "swiper/css";
 import "swiper/css/navigation";
 import "swiper/css/free-mode";
-import CharacterCard from "./CardsComp/CharacterCard"; // path where you save it
+import CharacterCard from "./CardsComp/CharacterCard";
+import { FiChevronRight } from "react-icons/fi";
 
-const Characters = ({ characters }) => {
+interface CharacterEdge {
+  node: { id: number; name: { full: string }; image: { large: string } };
+  role: string;
+  voiceActorRoles?: Array<{
+    voiceActor: { id: number; name: { full: string }; image: { large: string } };
+  }>;
+}
+
+const Characters = ({ characters }: { characters: CharacterEdge[] }) => {
+  if (!characters?.length) return null;
+
   return (
-    <div className="ItemGeners mt-0 mb-2">
-      <div className="Geners flex text-gray-200 items-center mb-2 space-x-2">
-        <span className="w-1.5 rounded-full h-6 bg-[linear-gradient(135deg,_#3888E7,_#04DFFF,_#FE1491)]"></span>
-        <p className="text-md font-semibold">Characters</p>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="section-header mb-0">
+          <div className="section-indicator" />
+          <h2 className="section-title">Characters</h2>
+        </div>
+        <button className="flex items-center gap-1.5 text-sm text-zinc-500 hover:text-white transition-colors group">
+          View all
+          <FiChevronRight size={16} className="group-hover:translate-x-0.5 transition-transform" />
+        </button>
       </div>
 
       <Swiper
         modules={[Navigation, FreeMode]}
-        slidesPerView={3}
-        spaceBetween={5}
+        slidesPerView={2}
+        spaceBetween={12}
         navigation={true}
-        freeMode={true}
-        className="swiper-animation"
+        freeMode={{ enabled: true, momentumRatio: 0.3 }}
+        breakpoints={{
+          480: { slidesPerView: 3, spaceBetween: 14 },
+          640: { slidesPerView: 4, spaceBetween: 16 },
+          768: { slidesPerView: 5, spaceBetween: 16 },
+          1024: { slidesPerView: 6, spaceBetween: 18 },
+        }}
       >
-        {characters.map((edge, index) => {
-          const character = edge.node;
-          const voiceActor = edge.voiceActorRoles?.[0]?.voiceActor;
-          const role = edge.role;
-
-          return (
-            <SwiperSlide key={`${character.id}-${index}`} className="cursor-pointer">
-              <CharacterCard character={character} voiceActor={voiceActor} role={role} />
-            </SwiperSlide>
-          );
-        })}
+        {characters.map((edge, i) => (
+          <SwiperSlide key={`${edge.node.id}-${i}`}>
+            <CharacterCard
+              character={edge.node}
+              voiceActor={edge.voiceActorRoles?.[0]?.voiceActor}
+              role={edge.role}
+            />
+          </SwiperSlide>
+        ))}
       </Swiper>
     </div>
   );

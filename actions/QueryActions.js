@@ -204,7 +204,7 @@ query($perPage: Int, $page: Int) {
 			lastPage
 			hasNextPage
 		}
-		media ( seasonYear: 2024,sort :POPULARITY_DESC, type : ANIME){
+		media (sort: POPULARITY_DESC, type: ANIME){
 			id
 			idMal
 			title {
@@ -217,6 +217,7 @@ query($perPage: Int, $page: Int) {
 				extraLarge
 				color
 			}
+			bannerImage
 			episodes
 			status
 			duration
